@@ -10,7 +10,7 @@
  *
  * STUDENT TASKS:
  *   1. Confirm hardware addresses in the Vivado Address Editor.
- *   2. Implement read_light_sensors().
+ *   X 2. Implement read_light_sensors().
  *   3. Implement poll_sonar() to parse MAXSONAR messages.
  *   4. Implement motor_set() and motor_stop().
  *   5. Implement line_follow_step() and obstacle detection.
@@ -77,11 +77,19 @@ static void serial_text(const char *message)
  * Extract the bits for S1 and S4, and return them in the structure.
  * Use Xil_In32() and the LS1 definitions above.
  */
+//LightSensors function completed by Micah Livingston
 static LightSensors read_light_sensors(void)
 {
     LightSensors result = {0U, 0U};
 
     /* TODO: Read real sensor values here. */
+    //Read gpio data register
+    //STILL NEED TO VERIFY IN VIVADO
+    u32 data = Xil_In32(LS1_GPIO_BASE + GPIO_DATA_OFFSET);
+
+    //extract s1 and s4
+    result.s1 = (u8)((data >> LS1_S1_BIT) & 0x1U);
+    result.s4 = (u8)((data >> LS1_S4_BIT) & 0x1U);
 
     return result;
 }
