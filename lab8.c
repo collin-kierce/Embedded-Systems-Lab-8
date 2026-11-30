@@ -105,8 +105,45 @@ static SonarReading poll_sonar(void)
     SonarReading result = {0U, 0U};
 
     /* TODO: Read incoming UART bytes and parse a complete record.
-     * You will likely need static parser state across calls.
-     */
+    * You will likely need static parser state across calls. */
+    
+    static u32 inches = 0U;
+    static u8 digit_count = 0U;
+    static u8 receiving = 0U;
+
+    //while loop for receiving sonar
+    while (!XUartLite_IsReceiveEmpty(SONAR_UART_BASE)) {
+
+        //receive character by character
+        u8 byte = XUart_Lite_RecvByte(SONAR_UART_BASE);
+
+        //if first byte valid -> receiving
+        if (byte == 'R'){
+            inches = 0U;
+            digit_count = 0U;
+            receiving = 1U;
+        } 
+        else if (receiving && byte >= '0' && byte <= '9' && digit_count < 3u) //if receiving & digit value 
+        {
+            //shift last input left and add new bytes inches
+            inches = (inches * 10U) + (byte - '0');
+            digit_count++;
+        }
+        else if (receiving && byte == '\r' && digit_count == 3) //if message is over
+        {
+            //message over -> update values
+            result.distance_inches = inches;
+            result.valid = 1U;
+
+            //reset receiving value
+            receiving = 0;
+            return result;
+        } 
+        else 
+        {
+            receiving = 0U;
+        }
+    }
 
     return result;
 }
@@ -116,8 +153,7 @@ static SonarReading poll_sonar(void)
  * The DHB1 EN and DIR controls are on MOTOR1_EN_BIT etc.
  * Stop motors BEFORE changing directions. Do not write encoder bits.
  */
-static void motor_set(u8 motor1_enable, u8 motor1_direction,
-                      u8 motor2_enable, u8 motor2_direction)
+static void motor_set(u8 motor1_enable, u8 motor1_direction, u8 motor2_enable, u8 motor2_direction)
 {
     (void)motor1_enable;
     (void)motor1_direction;
