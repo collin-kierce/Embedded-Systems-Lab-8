@@ -47,6 +47,11 @@
 #define MOTOR2_DIR_BIT 5U
 #define MOTOR_GPIO_INPUT_MASK 0xCCU /* Encoder signals are inputs */
 
+/* Verify these on the robot with the wheels raised */
+#define LINE_LEVEL   1U   /* value a sensor reads when it is over the line */
+#define M1_FORWARD   1U   /* DIR value that drives motor 1 forward */
+#define M2_FORWARD   1U   /* DIR value that drives motor 2 forward */
+
 typedef struct {
     u8 s1;
     u8 s4;
@@ -78,7 +83,7 @@ static void serial_text(const char *message)
  * Use Xil_In32() and the LS1 definitions above.
  */
 //LightSensors function completed by Micah Livingston
-static LightSensors read_light_sensors(void)
+static LightSensors read_light_sensors(void) 
 {
     LightSensors result = {0U, 0U};
 
@@ -101,7 +106,7 @@ static LightSensors read_light_sensors(void)
  * Returning valid=0 means no complete new reading yet.
  */
  //completed by Micah Livingston
-static SonarReading poll_sonar(void)
+static SonarReading poll_sonar(void) 
 {
     SonarReading result = {0U, 0U};
 
@@ -154,19 +159,49 @@ static SonarReading poll_sonar(void)
  * The DHB1 EN and DIR controls are on MOTOR1_EN_BIT etc.
  * Stop motors BEFORE changing directions. Do not write encoder bits.
  */
-static void motor_set(u8 motor1_enable, u8 motor1_direction, u8 motor2_enable, u8 motor2_direction)
+void motor_stop();
+static void motor_set(u8 motor1_enable, u8 motor1_direction, u8 motor2_enable, u8 motor2_direction) // Collin Kierce
 {
-    (void)motor1_enable;
-    (void)motor1_direction;
-    (void)motor2_enable;
-    (void)motor2_direction;
+    
+    /* Force each argument to a single bit (0 or 1) */
+    u32 m1_en  = motor1_enable    & 1U;
+    u32 m1_dir = motor1_direction & 1U;
+    u32 m2_en  = motor2_enable    & 1U;
+    u32 m2_dir = motor2_direction & 1U;
+
+    /* Read current output state, ignoring encoder input bits */
+    u32 current = Xil_In32(MOTOR_GPIO_BASE + GPIO_DATA_OFFSET)
+                  & ~(u32)MOTOR_GPIO_INPUT_MASK;
+
+    u32 cur_m1_dir = (current >> MOTOR1_DIR_BIT) & 1U;
+    u32 cur_m2_dir = (current >> MOTOR2_DIR_BIT) & 1U;
+
+    /* Safety: if either direction is changing, stop BEFORE changing it */
+    if ((m1_dir != cur_m1_dir) || (m2_dir != cur_m2_dir)) {
+        motor_stop();
+        usleep(1000U);  /* brief pause so the H-bridge settles */
+    }
+
+    /* Build the new output word from scratch (only output bits) */
+    u32 data = (m1_en  << MOTOR1_EN_BIT)  |
+               (m1_dir << MOTOR1_DIR_BIT) |
+               (m2_en  << MOTOR2_EN_BIT)  |
+               (m2_dir << MOTOR2_DIR_BIT);
+
+    Xil_Out32(MOTOR_GPIO_BASE + GPIO_DATA_OFFSET, data);
 
     /* TODO: Compose the output word and write GPIO DATA. */
 }
 
 /* TODO 4: Implement a proper motor stop. */
-static void motor_stop(void)
+static void motor_stop(void) // Collin Kierce
 {
+    u32 data = Xil_In32(MOTOR_GPIO_BASE + GPIO_DATA_OFFSET);
+
+    /* Clear only the enable bits; leave DIR bits and encoder bits alone */
+    data &= ~((1U << MOTOR1_EN_BIT) | (1U << MOTOR2_EN_BIT));
+
+    Xil_Out32(MOTOR_GPIO_BASE + GPIO_DATA_OFFSET, data);
     /* TODO: Disable both motors through the MOTOR GPIO DATA register. */
 }
 
@@ -176,12 +211,35 @@ static void motor_stop(void)
  * - If a valid sonar distance indicates an obstacle, stop.
  * - Use motor_set() and motor_stop() when implemented.
  */
-static void line_follow_step(LightSensors light, SonarReading sonar)
+static void line_follow_step(LightSensors light, SonarReading sonar) // Collin Kierce
 {
-    (void)light;
-    (void)sonar;
 
-    /* TODO: Your line-following and obstacle-avoidance algorithm. */
+    //obstacle-avoidance alg
+    if(sonar.valid && (sonar.distance_inches <= 12U)){
+        motor_stop();
+        return;
+    }
+
+    // Line following alg
+    u8 left_on_line  = (light.s1 == LINE_LEVEL);
+    u8 right_on_line = (light.s4 == LINE_LEVEL);
+
+    if (!left_on_line && !right_on_line) {
+        /* Line is between the sensors: drive straight */
+        motor_set(1U, M1_FORWARD, 1U, M2_FORWARD);
+    }
+    else if (left_on_line && !right_on_line) {
+        /* Line drifting under the left sensor: steer left */
+        motor_set(0U, M1_FORWARD, 1U, M2_FORWARD);
+    }
+    else if (!left_on_line && right_on_line) {
+        /* Line drifting under the right sensor: steer right */
+        motor_set(1U, M1_FORWARD, 0U, M2_FORWARD);
+    }
+    else {
+        /* Both sensors on the line: intersection or end marker */
+        motor_stop();
+    }
 }
 
 int main(void)
@@ -210,6 +268,9 @@ int main(void)
         line_follow_step(light, latest_sonar);
 
         /* Starting control-loop interval; students may tune this. */
+        usleep(10000U);
+    }
+}
         usleep(10000U);
     }
 }
