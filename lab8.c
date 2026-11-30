@@ -100,6 +100,7 @@ static LightSensors read_light_sensors(void)
  * with valid=1 only after a complete, well-formed message arrives.
  * Returning valid=0 means no complete new reading yet.
  */
+ //completed by Micah Livingston
 static SonarReading poll_sonar(void)
 {
     SonarReading result = {0U, 0U};
