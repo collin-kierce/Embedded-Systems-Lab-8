@@ -254,6 +254,9 @@ int main(void)
     Xil_Out32(MOTOR_GPIO_BASE + GPIO_TRI_OFFSET,
               MOTOR_GPIO_INPUT_MASK);
 
+    //LS1 pins configured as inputs
+    Xil_Out32(LS1_GPIO_BASE + GPIO_TRI_OFFSET, 0xFU);
+
     serial_text("\n=== Arty Robot Lab Starter ===\n");
     serial_text("Complete the TODO functions to enable robot behavior.\n");
     
