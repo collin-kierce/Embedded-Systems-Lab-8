@@ -121,7 +121,7 @@ static SonarReading poll_sonar(void)
     while (!XUartLite_IsReceiveEmpty(SONAR_UART_BASE)) {
 
         //receive character by character
-        u8 byte = XUart_Lite_RecvByte(SONAR_UART_BASE);
+        u8 byte = XUartLite_RecvByte(SONAR_UART_BASE);
 
         //if first byte valid -> receiving
         if (byte == 'R'){
@@ -159,7 +159,7 @@ static SonarReading poll_sonar(void)
  * The DHB1 EN and DIR controls are on MOTOR1_EN_BIT etc.
  * Stop motors BEFORE changing directions. Do not write encoder bits.
  */
-void motor_stop();
+static void motor_stop();
 static void motor_set(u8 motor1_enable, u8 motor1_direction, u8 motor2_enable, u8 motor2_direction) // Collin Kierce
 {
     
@@ -268,9 +268,6 @@ int main(void)
         line_follow_step(light, latest_sonar);
 
         /* Starting control-loop interval; students may tune this. */
-        usleep(10000U);
-    }
-}
         usleep(10000U);
     }
 }
